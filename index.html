@@ -1,0 +1,32 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>منصة التسويق العقاري</title><meta name="description" content="وحدات سكنية وإدارية وتجارية للبيع بأنظمة سداد مرنة">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"></head><body>
+<header><b>🏢 شركتنا العقارية</b><nav><a href="#list" data-t="">الرئيسية</a><a href="#list" data-t="residential">الوحدات السكنية</a><a href="#list" data-t="administrative">الوحدات الإدارية</a><a href="#list" data-t="commercial">الوحدات التجارية</a><a href="#contact">تواصل معنا</a></nav><a class="btn" id="wa1" target="_blank">اطلب استشارة عقارية</a></header>
+<section class="hero"><h1>اكتشف فرصتك العقارية القادمة</h1><p>نساعدك في الوصول إلى أفضل الوحدات السكنية والإدارية والاستثمارية التي تناسب احتياجاتك وتطلعاتك.</p></section>
+<form class="search" id="f"><select name="type"><option value="">كل الأنواع</option><option value="residential">سكني</option><option value="administrative">إداري</option><option value="commercial">تجاري</option></select>
+<input name="city" placeholder="المدينة / المنطقة"><input name="min" type="number" placeholder="السعر من"><input name="max" type="number" placeholder="السعر إلى"><input name="rooms" type="number" placeholder="غرف (حد أدنى)">
+<select name="status"><option value="">كل الحالات</option><option value="available">متاحة</option><option value="reserved">محجوزة</option></select>
+<select name="sort"><option value="">الأحدث</option><option value="price_asc">السعر ↑</option><option value="price_desc">السعر ↓</option><option value="area">المساحة</option></select><button class="btn">بحث</button></form>
+<div class="grid" id="list"></div><p id="empty" class="msg" hidden>لا توجد نتائج مطابقة.</p>
+<footer id="contact">للتواصل: <a id="wa2" target="_blank" style="color:var(--gold)">واتساب</a> — جميع الحقوق محفوظة</footer>
+<dialog id="d"><div id="dc"></div><form id="lf"><h3>أرسل استفساراً</h3><div class="row"><input name="name" placeholder="الاسم" required><input name="phone" placeholder="رقم الهاتف" required></div><input name="email" type="email" placeholder="البريد (اختياري)"><textarea name="message" rows="2" placeholder="رسالتك"></textarea><input name="website" tabindex="-1" autocomplete="off" style="display:none"><div class="row"><button class="btn">إرسال</button><button type="button" class="btn o" onclick="d.close()" style="color:var(--navy)">إغلاق</button></div><div id="lm" class="msg"></div></form></dialog>
+<script>
+const $=s=>document.querySelector(s),T={residential:'سكني',administrative:'إداري',commercial:'تجاري'},S={available:'متاحة',reserved:'محجوزة',sold:'مباعة'},fmt=n=>Number(n).toLocaleString('ar-EG');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let cur=null;
+fetch('/api/config').then(r=>r.json()).then(c=>{$('#wa1').href=$('#wa2').href='https://wa.me/'+c.whatsapp});
+async function load(){const p=new URLSearchParams(new FormData($('#f')));[...p].forEach(([k,v])=>v||p.delete(k));
+ $('#list').innerHTML='<p>جارٍ التحميل…</p>';
+ try{const r=await fetch('/api/properties?'+p);if(!r.ok)throw 0;const a=await r.json();$('#empty').hidden=a.length>0;
+ $('#list').innerHTML=a.map(x=>`<div class="card"><div class="ph">🏠</div><div class="b"><span class="tag ${x.status}">${S[x.status]||x.status}</span> <span class="tag">${T[x.type]}</span><h3>${esc(x.title)}</h3><div>${esc(x.project||'')} · ${esc(x.city)}</div><div>${x.area} م²${x.rooms?` · ${x.rooms} غرف`:''}</div><div class="price">${fmt(x.price)}</div><button class="btn" onclick="show(${x.id})">عرض التفاصيل</button></div></div>`).join('')}
+ catch{$('#list').innerHTML='<p class="msg">تعذّر تحميل العقارات.</p>'}}
+async function show(id){cur=await (await fetch('/api/properties/'+id)).json();const x=cur,m=x.years?Math.round((x.price-x.down_payment)/(x.years*12)):0;
+ $('#dc').innerHTML=`<h2>${esc(x.title)}</h2><p>${esc(x.description)}</p><ul><li>المشروع: ${esc(x.project||'—')} (${esc(x.developer||'—')})</li><li>الموقع: ${esc(x.city)}</li><li>المساحة: ${x.area} م² — سعر المتر: ${fmt(Math.round(x.price/x.area))}</li><li>السعر: <b>${fmt(x.price)}</b></li><li>المقدم: ${fmt(x.down_payment)} — ${x.years} سنوات${m?` — القسط الشهري التقريبي: <b>${fmt(m)}</b>`:''}</li><li>التسليم: ${esc(x.delivery||'—')}</li></ul>`;
+ $('#lm').textContent='';$('#d').showModal()}
+$('#f').onsubmit=e=>{e.preventDefault();load()};
+document.querySelectorAll('nav a[data-t]').forEach(a=>a.onclick=()=>{$('#f').type.value=a.dataset.t;load()});
+$('#lf').onsubmit=async e=>{e.preventDefault();const b=Object.fromEntries(new FormData(e.target));b.property_id=cur?.id;
+ const r=await fetch('/api/leads',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});const j=await r.json();
+ $('#lm').style.color=r.ok?'green':'#a33';$('#lm').textContent=r.ok?'تم الإرسال، سيتواصل معك فريق المبيعات قريباً.':j.error.message;if(r.ok)e.target.reset()};
+load();
+</script></body></html>
